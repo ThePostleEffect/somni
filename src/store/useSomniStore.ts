@@ -16,7 +16,7 @@ interface SomniState {
   audioError: string | null;
   savedSessionIds: string[]; history: ListeningRecord[]; journal: JournalEntry[]; customTriggers: CustomTrigger[]; settings: SomniSettings;
   layerDraft: LayerMixDraft; layerPreviewStatus: LayerStudioStatus; managedAudioAssets: ManagedAudioAsset[];
-  startSession: (id: string) => Promise<void>; togglePlayback: () => Promise<void>; stop: () => void; toggleFavorite: (id: string) => void;
+  startSession: (id: string) => Promise<void>; togglePlayback: () => Promise<void>; stop: () => void; fadeOut: () => Promise<void>; toggleFavorite: (id: string) => void;
   saveSession: (session: SomniSession) => void; updateLayer: (id: string, patch: Partial<AmbientLayer>) => void;
   updateSession: (id: string, patch: SessionPatch) => void;
   updateLayerDraftName: (name: string) => void; updateLayerDraftBuiltIn: (id: string, patch: Partial<AmbientLayer>) => void;
@@ -74,6 +74,11 @@ export const useSomniStore = create<SomniState>()(persist((set, get) => ({
     }
   },
   stop: () => { set({ isPlaying: false, activeSessionId: null, layerPreviewStatus: 'ready' }); void somniAudioEngine.stop(); },
+  fadeOut: async () => {
+    if (!get().activeSessionId) return;
+    set({ isPlaying: false, activeSessionId: null, layerPreviewStatus: 'ready' });
+    await somniAudioEngine.fadeOut(4000);
+  },
   toggleFavorite: (id) => set((state) => ({ sessions: state.sessions.map((session) => session.id === id ? { ...session, favorite: !session.favorite } : session) })),
   saveSession: (session) => set((state) => ({ sessions: [...state.sessions.filter((item) => item.id !== session.id), migrateSessionBinauralFlag(session)], savedSessionIds: [...new Set([...state.savedSessionIds, session.id])] })),
   updateSession: (id, patch) => {

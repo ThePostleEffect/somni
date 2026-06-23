@@ -5,7 +5,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 jest.mock('../../audio/nativeAudioEngine', () => ({
-  somniAudioEngine: { play: jest.fn(async () => undefined), pause: jest.fn(async () => undefined), stop: jest.fn(async () => undefined) },
+  somniAudioEngine: { play: jest.fn(async () => undefined), pause: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), fadeOut: jest.fn(async () => undefined) },
 }));
 
 jest.mock('../../audio/importedAudioLibrary', () => ({
@@ -84,5 +84,16 @@ describe('Layer Studio store', () => {
     expect(useSomniStore.getState().isPlaying).toBe(true);
     expect(played.ambientLayers.find((layer: { id: string }) => layer.id === 'rain').volume).toBe(0.82);
     expect(somniAudioEngine.stop).not.toHaveBeenCalled();
+  });
+
+  it('fades out the active session and clears playback controls', async () => {
+    await useSomniStore.getState().startSession('sleep');
+
+    await useSomniStore.getState().fadeOut();
+
+    expect(somniAudioEngine.fadeOut).toHaveBeenCalledWith(4000);
+    expect(useSomniStore.getState().isPlaying).toBe(false);
+    expect(useSomniStore.getState().activeSessionId).toBeNull();
+    expect(useSomniStore.getState().layerPreviewStatus).toBe('ready');
   });
 });

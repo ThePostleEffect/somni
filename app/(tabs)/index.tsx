@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { MiniPlayer } from '../../src/components/MiniPlayer';
 import { ThemeArtwork } from '../../src/components/ThemeArtwork';
 import { Label, Screen } from '../../src/components/ui';
 import { simplePresets } from '../../src/data/presets';
@@ -58,7 +57,6 @@ export default function HomeScreen() {
     <Pressable onPress={() => router.push('/breathing')} style={[styles.breathe, { borderColor: theme.colors.divider }]}><Ionicons name="ellipse-outline" size={28} color={theme.colors.secondary} /><View style={{ flex: 1 }}><Text style={[styles.rowTitle, { color: theme.colors.text }]}>Breathe with Somni</Text><Text style={[styles.rowDetail, { color: theme.colors.muted }]}>A guided two-minute reset</Text></View><Ionicons name="chevron-forward" size={19} color={theme.colors.muted} /></Pressable>
 
     {more.length ? <View><Label>More for you</Label><View style={[styles.moreList, { borderColor: theme.colors.divider }]}>{more.map((preset, index) => <Pressable key={preset.id} onPress={() => start(preset.id)} style={[styles.moreRow, index > 0 && { borderTopColor: theme.colors.divider, borderTopWidth: StyleSheet.hairlineWidth }]}><Ionicons name={preset.icon as keyof typeof Ionicons.glyphMap} size={20} color={theme.colors.primary} /><Text style={[styles.rowTitle, { color: theme.colors.text, flex: 1 }]}>{preset.title}</Text><Text style={[styles.rowDetail, { color: theme.colors.muted }]}>{preset.durationMinutes} min</Text><Ionicons name="chevron-forward" size={17} color={theme.colors.faint} /></Pressable>)}</View></View> : null}
-    <MiniPlayer />
   </Screen>;
 }
 

@@ -22,12 +22,14 @@ export interface SomniAudioEngine {
   play(session: SomniSession): Promise<void>;
   pause(): Promise<void>;
   stop(): Promise<void>;
+  fadeOut(durationMs?: number): Promise<void>;
 }
 
 export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAudioEngine {
   const players = new Map<string, { player: ManagedAudioPlayer; source: AudioSourceRef }>();
   let activePlayerKeys = new Set<string>();
   let timers: Array<ReturnType<typeof setTimeout>> = [];
+  let timelineResolves: Array<() => void> = [];
   let activeToneKey = 'tone:a';
 
   function getPlayer(key: string, source: AudioSourceRef) {
@@ -47,6 +49,8 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
   function clearTimeline() {
     timers.forEach(clearTimeout);
     timers = [];
+    timelineResolves.forEach((resolve) => resolve());
+    timelineResolves = [];
   }
 
   function schedule(callback: () => void, delay: number) {
@@ -180,6 +184,29 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
         await player.seekTo(0);
       }));
       activePlayerKeys = new Set();
+    },
+    async fadeOut(durationMs = 4000) {
+      clearTimeline();
+      const activePlayers = [...players.values()].map(({ player }) => player);
+      if (!activePlayers.length) {
+        activePlayerKeys = new Set();
+        return;
+      }
+      await new Promise<void>((resolve) => {
+        let remaining = activePlayers.length;
+        timelineResolves.push(resolve);
+        activePlayers.forEach((player) => {
+          rampVolume(player, player.volume, 0, durationMs, () => {
+            player.pause();
+            remaining -= 1;
+            if (remaining === 0) {
+              timelineResolves = timelineResolves.filter((item) => item !== resolve);
+              activePlayerKeys = new Set();
+              resolve();
+            }
+          });
+        });
+      });
     },
   };
 }

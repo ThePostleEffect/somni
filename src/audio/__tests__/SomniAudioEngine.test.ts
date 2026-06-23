@@ -46,6 +46,28 @@ describe('SomniAudioEngine', () => {
     await engine.stop();
   });
 
+  it('fades every active player down before pausing it', async () => {
+    jest.useFakeTimers();
+    const players: FakePlayer[] = [];
+    const engine = createSomniAudioEngine({
+      createPlayer: () => { const player = new FakePlayer(); players.push(player); return player; },
+      resolveToneSource: () => 101,
+      resolveLayerSource: () => 201,
+    });
+    await engine.play(simplePresets[0]);
+
+    const fade = engine.fadeOut(1000);
+
+    expect(players.every((player) => player.pauseCalls === 0)).toBe(true);
+    jest.advanceTimersByTime(500);
+    expect(players.every((player) => player.volume < 1)).toBe(true);
+    jest.advanceTimersByTime(500);
+    await fade;
+    expect(players.every((player) => player.volume === 0 && player.pauseCalls === 1)).toBe(true);
+    await engine.stop();
+    jest.useRealTimers();
+  });
+
   it('passes the complete binaural settings to the tone renderer', async () => {
     let receivedBaseHz = 0;
     const engine = createSomniAudioEngine({

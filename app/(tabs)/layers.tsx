@@ -3,7 +3,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { MiniPlayer } from '../../src/components/MiniPlayer';
 import { Body, Chip, H1, H2, Label, PrimaryButton, Screen, Surface } from '../../src/components/ui';
 import { getEnabledSourceCount, isLayerDraftAudible } from '../../src/domain/layerStudio';
 import type { AmbientLayer, ImportedMixSource } from '../../src/domain/types';
@@ -146,8 +145,6 @@ export default function LayersScreen() {
         </View>
       </View>
     </Modal>
-
-    <MiniPlayer />
   </Screen>;
 }
 
