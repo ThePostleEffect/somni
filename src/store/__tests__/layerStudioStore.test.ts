@@ -72,4 +72,17 @@ describe('Layer Studio store', () => {
     expect(useSomniStore.getState().layerDraft.importedLayers[0].assetId).toBe('asset-1');
     expect(played.importedLayers[0].assetId).toBe('file:///somni/imported-rain.m4a');
   });
+
+  it('sends updated layer volume to the active preview without stopping playback state', async () => {
+    await useSomniStore.getState().startLayerPreview();
+    jest.clearAllMocks();
+
+    useSomniStore.getState().updateLayerDraftBuiltIn('rain', { volume: 0.82 });
+
+    const played = (somniAudioEngine.play as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(useSomniStore.getState().layerPreviewStatus).toBe('playing');
+    expect(useSomniStore.getState().isPlaying).toBe(true);
+    expect(played.ambientLayers.find((layer: { id: string }) => layer.id === 'rain').volume).toBe(0.82);
+    expect(somniAudioEngine.stop).not.toHaveBeenCalled();
+  });
 });

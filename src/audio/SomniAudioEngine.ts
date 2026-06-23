@@ -26,6 +26,7 @@ export interface SomniAudioEngine {
 
 export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAudioEngine {
   const players = new Map<string, { player: ManagedAudioPlayer; source: AudioSourceRef }>();
+  let activePlayerKeys = new Set<string>();
   let timers: Array<ReturnType<typeof setTimeout>> = [];
   let activeToneKey = 'tone:a';
 
@@ -54,13 +55,16 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
   }
 
   function startTone(settings: BinauralSettings, crossfade: boolean) {
+    const source = dependencies.resolveToneSource(settings);
+    const activeTone = players.get(activeToneKey);
+    const shouldCrossfade = crossfade || (activeTone !== undefined && activeTone.source !== source && activePlayerKeys.has(activeToneKey));
     const previousKey = activeToneKey;
-    const nextKey = crossfade ? (activeToneKey === 'tone:a' ? 'tone:b' : 'tone:a') : activeToneKey;
-    const next = getPlayer(nextKey, dependencies.resolveToneSource(settings));
+    const nextKey = shouldCrossfade ? (activeToneKey === 'tone:a' ? 'tone:b' : 'tone:a') : activeToneKey;
+    const next = getPlayer(nextKey, source);
     next.loop = true;
-    next.volume = crossfade ? 0 : 1;
-    next.play();
-    if (crossfade) {
+    next.volume = shouldCrossfade ? 0 : 1;
+    if (shouldCrossfade || !activePlayerKeys.has(nextKey)) next.play();
+    if (shouldCrossfade) {
       const previous = players.get(previousKey)?.player;
       const steps = 20;
       for (let step = 1; step <= steps; step += 1) schedule(() => {
@@ -82,6 +86,26 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
     }, durationMs * step / steps);
   }
 
+  function setLayerVolume(player: ManagedAudioPlayer, targetVolume: number, retained: boolean, shouldFadeIn: boolean) {
+    if (shouldFadeIn) {
+      rampVolume(player, 0, targetVolume, 2000);
+      return;
+    }
+    if (!retained) {
+      player.volume = targetVolume;
+      return;
+    }
+    rampVolume(player, player.volume, targetVolume, 250);
+  }
+
+  function fadeOutAndPause(player: ManagedAudioPlayer) {
+    rampVolume(player, player.volume, 0, 250, () => player.pause());
+  }
+
+  function stageBeatHz(session: SomniSession, stageBeatHz?: number) {
+    return session.mode === 'journey' ? stageBeatHz ?? session.binaural.beatHz : session.binaural.beatHz;
+  }
+
   return {
     async play(session) {
       clearTimeline();
@@ -89,7 +113,10 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
       const firstStage = session.stages[0];
       const shouldPlayTone = session.binauralEnabled ?? true;
       if (shouldPlayTone) {
-        activeKeys.add(startTone({ ...session.binaural, beatHz: firstStage?.beatHz ?? session.binaural.beatHz }, false));
+        const previousToneKey = activeToneKey;
+        const nextToneKey = startTone({ ...session.binaural, beatHz: stageBeatHz(session, firstStage?.beatHz) }, false);
+        activeKeys.add(nextToneKey);
+        if (previousToneKey !== nextToneKey) activeKeys.add(previousToneKey);
       }
 
       let stageDelay = 0;
@@ -97,36 +124,43 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
         session.stages.slice(0, -1).forEach((stage, index) => {
           stageDelay += Math.max(0, stage.durationMinutes) * 60_000;
           const nextStage = session.stages[index + 1];
-          schedule(() => startTone({ ...session.binaural, beatHz: nextStage.beatHz ?? session.binaural.beatHz }, true), stageDelay);
+          schedule(() => startTone({ ...session.binaural, beatHz: stageBeatHz(session, nextStage.beatHz) }, true), stageDelay);
         });
       }
 
       session.ambientLayers.filter((layer) => layer.enabled).forEach((layer) => {
         const key = `layer:${layer.id}`;
-        const player = getPlayer(key, dependencies.resolveLayerSource(layer));
+        const wasActive = activePlayerKeys.has(key);
+        const existing = players.get(key);
+        const source = dependencies.resolveLayerSource(layer);
+        const player = getPlayer(key, source);
         player.loop = true;
         const targetVolume = Math.max(0, Math.min(1, layer.volume));
-        player.volume = layer.fade ? 0 : targetVolume;
-        player.play();
-        if (layer.fade) rampVolume(player, 0, targetVolume, 2000);
+        const retained = wasActive && existing?.source === source;
+        if (!retained) player.play();
+        setLayerVolume(player, targetVolume, retained, layer.fade && !retained);
         activeKeys.add(key);
       });
 
       (session.importedLayers ?? []).filter((layer) => layer.enabled).forEach((layer) => {
         if (!dependencies.resolveImportedSource) throw new Error(`Missing imported audio resolver for ${layer.name}.`);
         const key = `imported:${layer.id}`;
-        const player = getPlayer(key, dependencies.resolveImportedSource(layer));
+        const source = dependencies.resolveImportedSource(layer);
+        const wasActive = activePlayerKeys.has(key);
+        const existing = players.get(key);
+        const player = getPlayer(key, source);
         player.loop = layer.loop;
         const targetVolume = Math.max(0, Math.min(1, layer.volume));
-        player.volume = layer.fade ? 0 : targetVolume;
-        player.play();
-        if (layer.fade) rampVolume(player, 0, targetVolume, 2000);
+        const retained = wasActive && existing?.source === source;
+        if (!retained) player.play();
+        setLayerVolume(player, targetVolume, retained, layer.fade && !retained);
         activeKeys.add(key);
       });
 
       players.forEach(({ player }, key) => {
-        if (!activeKeys.has(key)) player.pause();
+        if (!activeKeys.has(key) && activePlayerKeys.has(key)) fadeOutAndPause(player);
       });
+      activePlayerKeys = activeKeys;
 
       const totalMinutes = session.stages.reduce((sum, stage) => sum + Math.max(0, stage.durationMinutes), 0);
       if (session.fade.enabled && session.fade.durationMinutes > 0 && session.fade.durationMinutes < totalMinutes) {
@@ -137,6 +171,7 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
     async pause() {
       clearTimeline();
       players.forEach(({ player }) => player.pause());
+      activePlayerKeys = new Set();
     },
     async stop() {
       clearTimeline();
@@ -144,6 +179,7 @@ export function createSomniAudioEngine(dependencies: AudioDependencies): SomniAu
         player.pause();
         await player.seekTo(0);
       }));
+      activePlayerKeys = new Set();
     },
   };
 }

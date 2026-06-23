@@ -68,7 +68,7 @@ describe('SomniAudioEngine', () => {
       resolveToneSource: (binaural) => { renderedBeats.push(binaural.beatHz); return binaural.beatHz; },
       resolveLayerSource: () => 201,
     });
-    const journey = { ...simplePresets[0], stages: [{ id: 'alpha', name: 'Calm', durationMinutes: 0.01, beatHz: 10 }, { id: 'theta', name: 'Drift', durationMinutes: 0.01, beatHz: 6 }, { id: 'delta', name: 'Sleep', durationMinutes: 0.01, beatHz: 2 }] };
+    const journey = { ...simplePresets[0], mode: 'journey' as const, stages: [{ id: 'alpha', name: 'Calm', durationMinutes: 0.01, beatHz: 10 }, { id: 'theta', name: 'Drift', durationMinutes: 0.01, beatHz: 6 }, { id: 'delta', name: 'Sleep', durationMinutes: 0.01, beatHz: 2 }] };
 
     await engine.play(journey);
     expect(renderedBeats).toEqual([10]);
@@ -163,6 +163,7 @@ describe('SomniAudioEngine', () => {
   });
 
   it('pauses sources that are removed during live edits', async () => {
+    jest.useFakeTimers();
     const players: Record<string, FakePlayer> = {};
     let currentSource = '';
     const engine = createSomniAudioEngine({
@@ -181,7 +182,87 @@ describe('SomniAudioEngine', () => {
     expect(currentSource).toBe('rain');
 
     await engine.play({ ...simplePresets[0], binauralEnabled: false, ambientLayers: simplePresets[0].ambientLayers.map((layer) => ({ ...layer, enabled: false })) });
+    jest.advanceTimersByTime(250);
     expect(players.rain.pauseCalls).toBe(1);
     await engine.stop();
+    jest.useRealTimers();
+  });
+
+  it('ramps retained ambient layer volume without replacing or restarting the source', async () => {
+    jest.useFakeTimers();
+    const players: FakePlayer[] = [];
+    const engine = createSomniAudioEngine({
+      createPlayer: () => { const player = new FakePlayer(); players.push(player); return player; },
+      resolveToneSource: () => 101,
+      resolveLayerSource: () => 201,
+    });
+    const withRain = (volume: number) => ({
+      ...simplePresets[0],
+      binauralEnabled: false,
+      ambientLayers: simplePresets[0].ambientLayers.map((layer) => ({ ...layer, enabled: layer.id === 'rain', volume, fade: true })),
+    });
+
+    await engine.play(withRain(0.35));
+    jest.advanceTimersByTime(2000);
+    expect(players[0].volume).toBeCloseTo(0.35);
+
+    await engine.play(withRain(0.8));
+
+    expect(players).toHaveLength(1);
+    expect(players[0].replacedWith).toEqual([]);
+    expect(players[0].playCalls).toBe(1);
+    expect(players[0].volume).toBeCloseTo(0.35);
+    jest.advanceTimersByTime(250);
+    expect(players[0].volume).toBeCloseTo(0.8);
+    await engine.stop();
+    jest.useRealTimers();
+  });
+
+  it('fades removed ambient layers down before pausing them', async () => {
+    jest.useFakeTimers();
+    const players: Record<string, FakePlayer> = {};
+    const engine = createSomniAudioEngine({
+      createPlayer: (source) => {
+        const player = new FakePlayer();
+        players[String(source)] = player;
+        return player;
+      },
+      resolveToneSource: () => 101,
+      resolveLayerSource: (layer) => layer.id,
+    });
+
+    await engine.play({ ...simplePresets[0], binauralEnabled: false, ambientLayers: simplePresets[0].ambientLayers.map((layer) => ({ ...layer, enabled: layer.id === 'rain', volume: 0.6, fade: false })) });
+    await engine.play({ ...simplePresets[0], binauralEnabled: false, ambientLayers: simplePresets[0].ambientLayers.map((layer) => ({ ...layer, enabled: false, fade: false })) });
+
+    expect(players.rain.pauseCalls).toBe(0);
+    expect(players.rain.volume).toBeCloseTo(0.6);
+    jest.advanceTimersByTime(250);
+    expect(players.rain.volume).toBeCloseTo(0);
+    expect(players.rain.pauseCalls).toBe(1);
+    await engine.stop();
+    jest.useRealTimers();
+  });
+
+  it('crossfades binaural tone changes instead of replacing the active tone source', async () => {
+    jest.useFakeTimers();
+    const players: FakePlayer[] = [];
+    const engine = createSomniAudioEngine({
+      createPlayer: () => { const player = new FakePlayer(); players.push(player); return player; },
+      resolveToneSource: (binaural) => `tone-${binaural.beatHz}`,
+      resolveLayerSource: () => 201,
+    });
+
+    await engine.play({ ...simplePresets[0], ambientLayers: simplePresets[0].ambientLayers.map((layer) => ({ ...layer, enabled: false })) });
+    await engine.play({ ...simplePresets[0], binaural: { ...simplePresets[0].binaural, beatHz: 7 }, ambientLayers: simplePresets[0].ambientLayers.map((layer) => ({ ...layer, enabled: false })) });
+
+    expect(players).toHaveLength(2);
+    expect(players[0].replacedWith).toEqual([]);
+    expect(players[0].volume).toBe(1);
+    expect(players[1].volume).toBe(0);
+    jest.advanceTimersByTime(2000);
+    expect(players[0].pauseCalls).toBe(1);
+    expect(players[1].volume).toBe(1);
+    await engine.stop();
+    jest.useRealTimers();
   });
 });
