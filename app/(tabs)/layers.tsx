@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Body, Chip, H1, H2, Label, PrimaryButton, Screen, Surface } from '../../src/components/ui';
 import { getEnabledSourceCount, isLayerDraftAudible } from '../../src/domain/layerStudio';
@@ -27,6 +27,11 @@ export default function LayersScreen() {
     layerDraft,
     layerPreviewStatus,
     audioError,
+    activeSessionId,
+    isPlaying: activePlaybackIsPlaying,
+    togglePlayback,
+    stop,
+    prepareLayerStudioForActiveSession,
     updateLayerDraftName,
     updateLayerDraftBuiltIn,
     updateLayerDraftImported,
@@ -41,8 +46,13 @@ export default function LayersScreen() {
   } = useSomniStore();
   const sourceCount = getEnabledSourceCount(layerDraft);
   const canPlay = isLayerDraftAudible(layerDraft);
-  const isPlaying = layerPreviewStatus === 'playing';
-  const statusText = audioError ?? (isPlaying ? 'Playing' : layerPreviewStatus === 'paused' ? 'Paused' : canPlay ? 'Ready' : 'Add or enable a sound to begin');
+  const editingActiveSession = Boolean(activeSessionId);
+  const isPlaying = editingActiveSession ? activePlaybackIsPlaying : layerPreviewStatus === 'playing';
+  const statusText = audioError ?? (editingActiveSession ? (activePlaybackIsPlaying ? 'Live session playing' : 'Live session paused') : isPlaying ? 'Playing' : layerPreviewStatus === 'paused' ? 'Paused' : canPlay ? 'Ready' : 'Add or enable a sound to begin');
+
+  useEffect(() => {
+    prepareLayerStudioForActiveSession();
+  }, [activeSessionId, prepareLayerStudioForActiveSession]);
 
   const handleImport = async () => {
     const result = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false });
@@ -78,15 +88,15 @@ export default function LayersScreen() {
     <Surface style={styles.transport}>
       <View style={styles.transportTop}>
         <View style={{ flex: 1 }}>
-          <Label>Current mix</Label>
+          <Label>{editingActiveSession ? 'Live mix' : 'Current mix'}</Label>
           <Text style={styles.mixName}>{layerDraft.name || 'Untitled mix'}</Text>
           <Text style={[styles.status, audioError && styles.errorText]}>{statusText}</Text>
         </View>
         <View style={styles.count}><Text style={styles.countText}>{sourceCount}</Text><Text style={styles.countLabel}>sources</Text></View>
       </View>
       <View style={styles.transportActions}>
-        <PrimaryButton icon={isPlaying ? 'pause' : 'play'} onPress={() => void (isPlaying ? pauseLayerPreview() : startLayerPreview())} disabled={!canPlay} style={!canPlay ? styles.disabled : undefined}>{isPlaying ? 'Pause preview' : 'Play preview'}</PrimaryButton>
-        <Pressable accessibilityRole="button" accessibilityLabel="Stop layer preview" onPress={() => void stopLayerPreview()} style={styles.secondaryButton}><Ionicons name="stop" size={18} color={theme.colors.text} /><Text style={styles.secondaryText}>Stop</Text></Pressable>
+        <PrimaryButton icon={isPlaying ? 'pause' : 'play'} onPress={() => void (editingActiveSession ? togglePlayback() : isPlaying ? pauseLayerPreview() : startLayerPreview())} disabled={!editingActiveSession && !canPlay} style={!editingActiveSession && !canPlay ? styles.disabled : undefined}>{editingActiveSession ? (isPlaying ? 'Pause session' : 'Resume session') : isPlaying ? 'Pause preview' : 'Play preview'}</PrimaryButton>
+        <Pressable accessibilityRole="button" accessibilityLabel={editingActiveSession ? 'Stop session' : 'Stop layer preview'} onPress={() => void (editingActiveSession ? stop() : stopLayerPreview())} style={styles.secondaryButton}><Ionicons name="stop" size={18} color={theme.colors.text} /><Text style={styles.secondaryText}>Stop</Text></Pressable>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Save mix" disabled={!canPlay} onPress={openSave} style={[styles.saveButton, !canPlay && styles.disabled]}><Ionicons name="bookmark-outline" size={18} color={theme.colors.background} /><Text style={styles.saveText}>Save Mix</Text></Pressable>
     </Surface>
@@ -111,9 +121,11 @@ export default function LayersScreen() {
       </View>
       {layerDraft.importedLayers.length === 0 ? <Text style={styles.mutedSmall}>No imported sounds yet. Add a local audio file to use it as a custom layer.</Text> : layerDraft.importedLayers.map((layer, index) => <View key={layer.id} style={[styles.layer, index > 0 && styles.layerDivider]}>
         <View style={styles.row}>
-          <View style={styles.icon}><Ionicons name="musical-note" size={22} color={theme.colors.secondary} /></View>
-          <View style={{ flex: 1 }}><View style={styles.nameRow}><Text numberOfLines={1} style={styles.name}>{layer.name}</Text><Text style={styles.badge}>Your sound</Text></View><Text style={styles.percent}>{Math.round(layer.volume * 100)}% volume</Text></View>
-          <Switch value={layer.enabled} onValueChange={(enabled) => updateLayerDraftImported(layer.id, { enabled })} trackColor={{ false: theme.colors.faint, true: theme.colors.primaryDeep }} thumbColor={layer.enabled ? theme.colors.primary : theme.colors.surfaceHigh} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Toggle ${layer.name}`} onPress={() => updateLayerDraftImported(layer.id, { enabled: !layer.enabled })} style={styles.layerToggle}>
+            <View style={styles.icon}><Ionicons name="musical-note" size={22} color={theme.colors.secondary} /></View>
+            <View style={{ flex: 1 }}><View style={styles.nameRow}><Text numberOfLines={1} style={styles.name}>{layer.name}</Text><Text style={styles.badge}>Your sound</Text></View><Text style={styles.percent}>{Math.round(layer.volume * 100)}% volume</Text></View>
+          </Pressable>
+          <Switch accessibilityLabel={`Enable ${layer.name}`} value={layer.enabled} onValueChange={(enabled) => updateLayerDraftImported(layer.id, { enabled })} trackColor={{ false: theme.colors.faint, true: theme.colors.primaryDeep }} thumbColor={layer.enabled ? theme.colors.primary : theme.colors.surfaceHigh} />
         </View>
         {renderLayerControls(layer, (patch) => updateLayerDraftImported(layer.id, patch))}
         <View style={styles.importedFooter}><View style={styles.loopRow}><Text style={styles.controlLabel}>Loop</Text><Switch value={layer.loop} onValueChange={(loop) => updateLayerDraftImported(layer.id, { loop })} trackColor={{ false: theme.colors.faint, true: theme.colors.primaryDeep }} thumbColor={layer.loop ? theme.colors.primary : theme.colors.surfaceHigh} /></View><Pressable accessibilityRole="button" accessibilityLabel={`Remove ${layer.name}`} onPress={() => removeLayerDraftImported(layer.id)}><Text style={styles.removeText}>Remove</Text></Pressable></View>
@@ -124,9 +136,11 @@ export default function LayersScreen() {
       <H2>Somni Layers</H2>
       {layerDraft.builtInLayers.map((layer, index) => <View key={layer.id} style={[styles.layer, index > 0 && styles.layerDivider]}>
         <View style={styles.row}>
-          <View style={[styles.icon, layer.enabled && { backgroundColor: `${theme.colors.secondary}1E` }]}><Ionicons name={layer.icon as keyof typeof Ionicons.glyphMap} size={23} color={layer.id === 'fireplace' ? theme.colors.orange : theme.colors.secondary} /></View>
-          <View style={{ flex: 1 }}><Text style={styles.name}>{layer.name}</Text><Text style={styles.percent}>{Math.round(layer.volume * 100)}% volume</Text></View>
-          <Switch value={layer.enabled} onValueChange={(enabled) => updateLayerDraftBuiltIn(layer.id, { enabled })} trackColor={{ false: theme.colors.faint, true: theme.colors.primaryDeep }} thumbColor={layer.enabled ? theme.colors.primary : theme.colors.surfaceHigh} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Toggle ${layer.name}`} onPress={() => updateLayerDraftBuiltIn(layer.id, { enabled: !layer.enabled })} style={styles.layerToggle}>
+            <View style={[styles.icon, layer.enabled && { backgroundColor: `${theme.colors.secondary}1E` }]}><Ionicons name={layer.icon as keyof typeof Ionicons.glyphMap} size={23} color={layer.id === 'fireplace' ? theme.colors.orange : theme.colors.secondary} /></View>
+            <View style={{ flex: 1 }}><Text style={styles.name}>{layer.name}</Text><Text style={styles.percent}>{Math.round(layer.volume * 100)}% volume</Text></View>
+          </Pressable>
+          <Switch accessibilityLabel={`Enable ${layer.name}`} value={layer.enabled} onValueChange={(enabled) => updateLayerDraftBuiltIn(layer.id, { enabled })} trackColor={{ false: theme.colors.faint, true: theme.colors.primaryDeep }} thumbColor={layer.enabled ? theme.colors.primary : theme.colors.surfaceHigh} />
         </View>
         {renderLayerControls(layer, (patch) => updateLayerDraftBuiltIn(layer.id, patch))}
       </View>)}
@@ -175,6 +189,7 @@ const makeStyles = (theme: SomniTheme) => StyleSheet.create({
   layer: { gap: 10, paddingVertical: 14 },
   layerDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.divider },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  layerToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: theme.colors.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },

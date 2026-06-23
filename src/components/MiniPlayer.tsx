@@ -14,6 +14,7 @@ export function MiniPlayer({ floating = false }: { floating?: boolean }) {
   const togglePlayback = useSomniStore((state) => state.togglePlayback);
   const stop = useSomniStore((state) => state.stop);
   const fadeOut = useSomniStore((state) => state.fadeOut);
+  const prepareLayerStudioForActiveSession = useSomniStore((state) => state.prepareLayerStudioForActiveSession);
   if (!activeSessionId) return null;
   const session = sessions.find((item) => item.id === activeSessionId);
   if (!session) return null;
@@ -26,7 +27,7 @@ export function MiniPlayer({ floating = false }: { floating?: boolean }) {
     <View style={styles.actions}>
       <ActionButton label="Stop" icon="stop" accessibilityLabel="Stop session" onPress={() => stop()} />
       <ActionButton label="Fade out" icon="volume-low" accessibilityLabel="Fade out session" onPress={() => void fadeOut()} />
-      <ActionButton label="Add sounds" icon="options" accessibilityLabel="Add sounds to session" onPress={() => router.push('/layers')} />
+      <ActionButton label="Add sounds" icon="options" accessibilityLabel="Add sounds to session" onPress={() => { prepareLayerStudioForActiveSession(); router.push('/layers'); }} />
     </View>
   </View>;
 }

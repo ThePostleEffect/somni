@@ -96,4 +96,33 @@ describe('Layer Studio store', () => {
     expect(useSomniStore.getState().activeSessionId).toBeNull();
     expect(useSomniStore.getState().layerPreviewStatus).toBe('ready');
   });
+
+  it('uses Layer Studio controls to edit the active session without replacing its binaural tone', async () => {
+    await useSomniStore.getState().startSession('sleep');
+    useSomniStore.getState().prepareLayerStudioForActiveSession();
+    jest.clearAllMocks();
+
+    useSomniStore.getState().updateLayerDraftBuiltIn('pink-noise', { enabled: true, volume: 0.44 });
+
+    const played = (somniAudioEngine.play as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(useSomniStore.getState().activeSessionId).toBe('sleep');
+    expect(useSomniStore.getState().layerPreviewStatus).toBe('ready');
+    expect(played.id).toBe('sleep');
+    expect(played.binauralEnabled).toBe(true);
+    expect(played.ambientLayers.find((layer: { id: string }) => layer.id === 'pink-noise')).toMatchObject({ enabled: true, volume: 0.44 });
+    expect(somniAudioEngine.stop).not.toHaveBeenCalled();
+  });
+
+  it('adds imported Layer Studio sounds to the active session while it is playing', async () => {
+    await useSomniStore.getState().startSession('sleep');
+    useSomniStore.getState().prepareLayerStudioForActiveSession();
+    jest.clearAllMocks();
+
+    await useSomniStore.getState().importLayerAudio({ name: 'Imported rain.m4a', uri: 'file:///cache/imported-rain.m4a', mimeType: 'audio/mp4', lastModified: 123 });
+
+    const played = (somniAudioEngine.play as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(useSomniStore.getState().activeSessionId).toBe('sleep');
+    expect(played.importedLayers[0]).toMatchObject({ assetId: 'file:///somni/imported-rain.m4a', enabled: true });
+    expect(played.binauralEnabled).toBe(true);
+  });
 });
