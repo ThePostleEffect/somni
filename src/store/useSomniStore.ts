@@ -23,7 +23,7 @@ interface SomniState {
   updateLayerDraftImported: (id: string, patch: Partial<ImportedMixSource>) => void; updateLayerDraftBinaural: (patch: Partial<BinauralSettings>) => void;
   setLayerDraftBinauralEnabled: (enabled: boolean) => void; importLayerAudio: (asset: DocumentPickerAsset) => Promise<void>;
   removeLayerDraftImported: (id: string) => void; startLayerPreview: () => Promise<void>; pauseLayerPreview: () => Promise<void>;
-  stopLayerPreview: () => Promise<void>; saveLayerMix: () => SomniSession | null;
+  stopLayerPreview: () => Promise<void>; saveLayerMix: (name?: string) => SomniSession | null;
   updateSettings: (patch: Partial<SomniSettings>) => void; setTheme: (themeId: SomniThemeId) => void; clearHistory: () => void; addJournalEntry: (entry: JournalEntry) => void;
   addCustomTrigger: (trigger: CustomTrigger) => void;
 }
@@ -160,14 +160,15 @@ export const useSomniStore = create<SomniState>()(persist((set, get) => ({
     set({ isPlaying: false, activeSessionId: null, layerPreviewStatus: 'ready' });
     await somniAudioEngine.stop();
   },
-  saveLayerMix: () => {
+  saveLayerMix: (name) => {
     const state = get();
-    if (!isLayerDraftAudible(state.layerDraft)) {
+    const draft = name === undefined ? state.layerDraft : { ...state.layerDraft, name: name.trim() || 'Untitled mix', updatedAt: Date.now() };
+    if (!isLayerDraftAudible(draft)) {
       set({ audioError: emptyAudioMessage });
       return null;
     }
-    const saved = createLayerMixSession(state.layerDraft, Date.now());
-    set((current) => ({ sessions: [...current.sessions.filter((session) => session.id !== saved.id), saved], savedSessionIds: [...new Set([...current.savedSessionIds, saved.id])], audioError: null }));
+    const saved = createLayerMixSession(draft, Date.now());
+    set((current) => ({ layerDraft: draft, sessions: [...current.sessions.filter((session) => session.id !== saved.id), saved], savedSessionIds: [...new Set([...current.savedSessionIds, saved.id])], audioError: null }));
     return saved;
   },
   updateSettings: (patch) => set((state) => ({ settings: { ...state.settings, ...patch } })),

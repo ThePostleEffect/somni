@@ -53,6 +53,13 @@ describe('Layer Studio store', () => {
     expect(played.ambientLayers.find((layer: { id: string }) => layer.id === 'ocean').enabled).toBe(false);
   });
 
+  it('saves a layer mix with an explicit modal name in one action', () => {
+    const saved = useSomniStore.getState().saveLayerMix('Modal Named Mix');
+
+    expect(saved?.title).toBe('Modal Named Mix');
+    expect(useSomniStore.getState().layerDraft.name).toBe('Modal Named Mix');
+  });
+
   it('imports a picked sound into the draft and resolves it to a playable URI for preview', async () => {
     useSomniStore.getState().layerDraft.builtInLayers.forEach((layer) => {
       useSomniStore.getState().updateLayerDraftBuiltIn(layer.id, { enabled: false });

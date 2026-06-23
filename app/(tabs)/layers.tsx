@@ -57,8 +57,7 @@ export default function LayersScreen() {
   };
 
   const confirmSave = () => {
-    updateLayerDraftName(draftName);
-    const saved = saveLayerMix();
+    const saved = saveLayerMix(draftName);
     if (saved) setSaveOpen(false);
   };
 
