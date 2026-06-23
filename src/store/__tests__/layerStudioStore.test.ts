@@ -1,0 +1,68 @@
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+jest.mock('../../audio/nativeAudioEngine', () => ({
+  somniAudioEngine: { play: jest.fn(async () => undefined), pause: jest.fn(async () => undefined), stop: jest.fn(async () => undefined) },
+}));
+
+jest.mock('../../audio/importedAudioLibrary', () => ({
+  importedAudioLibrary: {
+    importAudio: jest.fn(async () => ({ id: 'asset-1', name: 'Imported rain.m4a', uri: 'file:///somni/imported-rain.m4a', mimeType: 'audio/mp4', size: 1000, createdAt: 123, temporary: false })),
+  },
+}));
+
+import { somniAudioEngine } from '../../audio/nativeAudioEngine';
+import { useSomniStore } from '../useSomniStore';
+
+describe('Layer Studio store', () => {
+  beforeEach(() => {
+    useSomniStore.setState(useSomniStore.getInitialState(), true);
+    jest.clearAllMocks();
+  });
+
+  it('does not preview an empty draft', async () => {
+    useSomniStore.getState().layerDraft.builtInLayers.forEach((layer) => {
+      useSomniStore.getState().updateLayerDraftBuiltIn(layer.id, { enabled: false });
+    });
+
+    await useSomniStore.getState().startLayerPreview();
+
+    expect(somniAudioEngine.play).not.toHaveBeenCalled();
+    expect(useSomniStore.getState().audioError).toBe('Add or enable a sound to begin.');
+  });
+
+  it('saves and replays a layer mix snapshot instead of current draft layers', async () => {
+    useSomniStore.getState().updateLayerDraftName('Saved Rain');
+    useSomniStore.getState().updateLayerDraftBuiltIn('rain', { enabled: true, volume: 0.2 });
+    useSomniStore.getState().updateLayerDraftBuiltIn('ocean', { enabled: false });
+    const saved = useSomniStore.getState().saveLayerMix();
+
+    expect(saved).toBeTruthy();
+
+    useSomniStore.getState().updateLayerDraftBuiltIn('rain', { enabled: false });
+    useSomniStore.getState().updateLayerDraftBuiltIn('ocean', { enabled: true, volume: 0.9 });
+
+    await useSomniStore.getState().startSession(saved!.id);
+
+    const played = (somniAudioEngine.play as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(played.title).toBe('Saved Rain');
+    expect(played.ambientLayers.find((layer: { id: string }) => layer.id === 'rain').enabled).toBe(true);
+    expect(played.ambientLayers.find((layer: { id: string }) => layer.id === 'ocean').enabled).toBe(false);
+  });
+
+  it('imports a picked sound into the draft and resolves it to a playable URI for preview', async () => {
+    useSomniStore.getState().layerDraft.builtInLayers.forEach((layer) => {
+      useSomniStore.getState().updateLayerDraftBuiltIn(layer.id, { enabled: false });
+    });
+
+    await useSomniStore.getState().importLayerAudio({ name: 'Imported rain.m4a', uri: 'file:///cache/imported-rain.m4a', mimeType: 'audio/mp4', lastModified: 123 });
+    await useSomniStore.getState().startLayerPreview();
+
+    const played = (somniAudioEngine.play as jest.Mock).mock.calls.at(-1)?.[0];
+    expect(useSomniStore.getState().layerDraft.importedLayers[0].assetId).toBe('asset-1');
+    expect(played.importedLayers[0].assetId).toBe('file:///somni/imported-rain.m4a');
+  });
+});
