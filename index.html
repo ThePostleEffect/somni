@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Somni</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #090d12;
+        --panel: #101820;
+        --text: #f2f6f4;
+        --muted: #aab8b3;
+        --accent: #95d0b8;
+        --line: rgba(255, 255, 255, 0.12);
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: radial-gradient(circle at top, #17232d 0, var(--bg) 44rem);
+        color: var(--text);
+      }
+
+      main {
+        width: min(52rem, calc(100% - 2rem));
+        margin: 0 auto;
+        padding: 5rem 0;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: rgba(16, 24, 32, 0.82);
+        padding: 2rem;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+      }
+
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: clamp(2.25rem, 8vw, 4.5rem);
+        line-height: 0.95;
+        letter-spacing: 0;
+      }
+
+      p {
+        margin: 0 0 1rem;
+        color: var(--muted);
+        font-size: 1.05rem;
+        line-height: 1.7;
+      }
+
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1.75rem;
+      }
+
+      a {
+        color: var(--accent);
+      }
+
+      nav a {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.75rem 1rem;
+        text-decoration: none;
+        background: rgba(255, 255, 255, 0.04);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="panel">
+        <h1>Somni</h1>
+        <p>Somni is a sleep audio app developed by Xemory Systems.</p>
+        <p>This site hosts public app policy and support pages for Google Play and users.</p>
+        <nav aria-label="Somni pages">
+          <a href="./privacy/">Privacy Policy</a>
+          <a href="./support/">Support</a>
+          <a href="./terms/">Terms</a>
+        </nav>
+      </section>
+    </main>
+  </body>
+</html>
