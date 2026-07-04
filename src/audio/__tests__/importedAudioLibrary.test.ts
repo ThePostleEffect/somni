@@ -43,4 +43,18 @@ describe('importedAudioLibrary', () => {
     expect(asset.temporary).toBe(true);
     expect(asset.uri).toBe('blob:local');
   });
+
+  it('marks web object URL imports temporary even when a preview URL is created', async () => {
+    const library = createImportedAudioLibrary({
+      now: () => 123,
+      createId: () => 'asset-1',
+      platform: 'web',
+      copyToLibrary: jest.fn(),
+      saveWebBlob: jest.fn(async () => 'blob:preview-url'),
+    });
+
+    const asset = await library.importAudio({ name: 'piano.mp3', uri: 'file://picker/piano.mp3', mimeType: 'audio/mpeg' });
+
+    expect(asset).toMatchObject({ id: 'asset-1', uri: 'blob:preview-url', temporary: true });
+  });
 });

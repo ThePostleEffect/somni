@@ -1,4 +1,4 @@
-import type { AmbientLayer, BinauralSettings, FadeSettings, ImportedMixSource, LayerMixDraft, SomniSession } from './types';
+import type { AmbientLayer, BinauralSettings, FadeSettings, ImportedMixSource, LayerMixDraft, ManagedAudioAsset, SomniSession } from './types';
 
 export function cloneAmbientLayers(layers: AmbientLayer[]): AmbientLayer[] {
   return layers.map((layer) => ({ ...layer }));
@@ -45,6 +45,21 @@ export function updateImportedLayer(draft: LayerMixDraft, id: string, patch: Par
     ...draft,
     importedLayers: draft.importedLayers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)),
     updatedAt: Date.now(),
+  };
+}
+
+export function createImportedMixSourceFromAsset(asset: ManagedAudioAsset): ImportedMixSource {
+  return {
+    id: `imported-${asset.id}`,
+    assetId: asset.id,
+    name: asset.name,
+    enabled: true,
+    volume: 0.45,
+    stereo: 'center',
+    movement: false,
+    fade: false,
+    loop: true,
+    sourceType: 'imported',
   };
 }
 

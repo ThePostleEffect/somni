@@ -23,15 +23,16 @@ export function createImportedAudioLibrary(deps: ImportedAudioLibraryDeps) {
       if (!isAudioAsset(asset)) throw new Error('Please choose an audio file.');
       const id = deps.createId();
       if (deps.platform === 'web') {
-        const durableUri = await deps.saveWebBlob(id, asset);
+        const previewUri = await deps.saveWebBlob(id, asset);
+        const uri = previewUri ?? asset.uri;
         return {
           id,
           name: asset.name,
-          uri: durableUri ?? asset.uri,
+          uri,
           mimeType: asset.mimeType,
           size: asset.size,
           createdAt: deps.now(),
-          temporary: !durableUri,
+          temporary: true,
         };
       }
       const uri = await deps.copyToLibrary(asset.uri, id, asset.name);

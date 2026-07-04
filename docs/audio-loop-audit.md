@@ -2,6 +2,8 @@
 
 **Date:** 2026-06-22
 
+Historical/internal note: this audit predates later release hardening and is retained as implementation context, not as a current release feature list. Use `README.md`, `docs/audio-sources.md`, and `docs/audio-asset-diagnostics.md` for current release-facing audio documentation.
+
 ## Summary
 
 The live audio update fix prevents avoidable restarts during slider edits, layer toggles, and binaural tone changes. That addresses the app-created part of the jarring sound shifts.
@@ -10,9 +12,9 @@ Loop harshness can still come from the source files themselves. If an ambient fi
 
 For first release polish, replace or extend the bundled ambience with seamless 60-180 second loops.
 
-## Current Bundled Families
+## Historical Bundled Families At Audit Time
 
-Each family currently has center, left, right, and movement variants:
+At the time of this audit, the candidate catalog included the following families. This list is historical; the current release catalog is smaller and is listed in `README.md`.
 
 | Family | Approx file sizes |
 | --- | --- |
@@ -37,7 +39,7 @@ The local environment did not expose `ffprobe`, so this audit records file-size 
 For each ambient family:
 
 - use 60-180 second source recordings;
-- render center, left, right, and movement variants from the same source bed;
+- use one default release asset per ambience unless a future spatial/drifting feature is implemented;
 - avoid obvious repeating events near the loop boundary;
 - apply short equal-power crossfades when authoring the loop;
 - verify the exported file by listening through at least 3 repeat cycles on headphones;

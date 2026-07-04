@@ -1,5 +1,7 @@
 export type SessionMode = 'simple' | 'journey' | 'layers' | 'breathing' | 'asmr';
 export type OrganicMode = 'static' | 'gentle' | 'natural' | 'dream';
+export type BinauralWaveType = 'sine' | 'triangle' | 'soft-square' | 'square';
+export type BinauralPulseShape = 'steady' | 'breathing' | 'waves' | 'flutter';
 export type StereoPosition = 'left' | 'center' | 'right';
 export type LayerStudioStatus = 'ready' | 'playing' | 'paused' | 'saving' | 'error';
 
@@ -20,6 +22,10 @@ export interface SessionStage {
   beatHz?: number;
   description?: string;
   triggers?: string[];
+  binauralEnabled?: boolean;
+  binaural?: BinauralSettings;
+  ambientLayers?: AmbientLayer[];
+  importedLayers?: ImportedMixSource[];
 }
 
 export interface AmbientLayer {
@@ -57,6 +63,10 @@ export interface BinauralSettings {
   driftAmount: number;
   driftSpeed: number;
   randomization: number;
+  waveType?: BinauralWaveType;
+  pulseShape?: BinauralPulseShape;
+  blend?: number;
+  warmth?: number;
 }
 
 export interface BreathingSettings {
@@ -84,12 +94,26 @@ export interface LayerMixDraft {
   updatedAt: number;
 }
 
+export interface JourneyBlockTemplate {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  description?: string;
+  binauralEnabled: boolean;
+  binaural: BinauralSettings;
+  ambientLayers: AmbientLayer[];
+  importedLayers: ImportedMixSource[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface SomniSession {
   id: string;
   title: string;
   subtitle: string;
   mode: SessionMode;
   durationMinutes: number;
+  playbackVolume?: number;
   stages: SessionStage[];
   binauralEnabled?: boolean;
   binaural: BinauralSettings;

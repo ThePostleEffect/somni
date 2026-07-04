@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SoundControlsButton } from './SoundControlsButton';
 import { useSomniStore } from '../store/useSomniStore';
 import { useSomniTheme } from '../theme/ThemeProvider';
 import { radii, spacing } from '../theme/tokens';
@@ -14,7 +15,6 @@ export function MiniPlayer({ floating = false }: { floating?: boolean }) {
   const togglePlayback = useSomniStore((state) => state.togglePlayback);
   const stop = useSomniStore((state) => state.stop);
   const fadeOut = useSomniStore((state) => state.fadeOut);
-  const prepareLayerStudioForActiveSession = useSomniStore((state) => state.prepareLayerStudioForActiveSession);
   if (!activeSessionId) return null;
   const session = sessions.find((item) => item.id === activeSessionId);
   if (!session) return null;
@@ -22,12 +22,13 @@ export function MiniPlayer({ floating = false }: { floating?: boolean }) {
     <View style={styles.topRow}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Open ${session.title} player`} onPress={() => router.push('/player')} style={styles.sessionLink}><View style={[styles.orb, { backgroundColor: theme.colors.primaryDeep }]}><Ionicons name={session.icon as keyof typeof Ionicons.glyphMap} size={17} color={theme.colors.text} /></View>
       <View style={styles.copy}><Text style={[styles.title, { color: theme.colors.text }]}>{session.title}</Text><Text style={[styles.detail, { color: theme.colors.muted }]}>{session.stages[0]?.name}  ·  {session.durationMinutes} min</Text></View></Pressable>
+      <SoundControlsButton compact />
       <Pressable accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause session' : 'Resume session'} onPress={(event) => { event.stopPropagation(); void togglePlayback(); }} hitSlop={10} style={[styles.control, { backgroundColor: theme.colors.primary }]}><Ionicons name={isPlaying ? 'pause' : 'play'} size={21} color={theme.colors.background} /></Pressable>
     </View>
     <View style={styles.actions}>
       <ActionButton label="Stop" icon="stop" accessibilityLabel="Stop session" onPress={() => stop()} />
       <ActionButton label="Fade out" icon="volume-low" accessibilityLabel="Fade out session" onPress={() => void fadeOut()} />
-      <ActionButton label="Add sounds" icon="options" accessibilityLabel="Add sounds to session" onPress={() => { prepareLayerStudioForActiveSession(); router.push('/layers'); }} />
+      <ActionButton label="Add sounds" icon="options" accessibilityLabel="Add sounds to session" onPress={() => { router.push('/journey'); }} />
     </View>
   </View>;
 }
