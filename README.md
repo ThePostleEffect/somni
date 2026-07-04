@@ -61,3 +61,11 @@ npm run export:web
 ## Privacy
 
 Somni uses no authentication and sends no session data to a server. Sessions, favorites, settings, and locally managed app state stay on the device/browser storage available to the app.
+
+## Public Pages
+
+The existing GitHub Pages policy and support pages are kept in this repository:
+
+- Privacy Policy: `https://thepostleeffect.github.io/somni/privacy/`
+- Support: `https://thepostleeffect.github.io/somni/support/`
+- Terms: `https://thepostleeffect.github.io/somni/terms/`
